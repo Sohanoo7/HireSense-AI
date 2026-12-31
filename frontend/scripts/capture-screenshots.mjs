@@ -31,7 +31,7 @@ for(const [name,email,skills] of [
 const browser=await chromium.launch({headless:true});
 try {
  const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});
- const shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.locator('.toast').count();await page.waitForTimeout(400);await page.screenshot({path:path.join(out,name+'.png'),animations:'disabled',fullPage:true});};
+ const shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(700);await page.screenshot({path:path.join(out,name+'.png'),animations:'disabled',fullPage:true});};
  await page.goto(base,{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Sign in to your workspace'}).waitFor();await shot('sign-in');
  await page.getByLabel('Work email').fill(accounts.email);await page.getByLabel('Password').fill(accounts.password);
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -45,8 +45,8 @@ try {
  if(await page.locator('.match-row').count()!==3)throw Error('Expected three synthetic candidate results');
  await page.waitForTimeout(2500);await shot('matching');
  await page.getByRole('button',{name:'Interview Studio',exact:true}).click();
- await page.getByLabel('Candidate',{exact:true}).selectOption({label:'Alex Morgan'});
- await page.getByLabel('Job position',{exact:true}).selectOption({label:'Backend Engineer'});
+ await page.locator('.interview-form select').nth(0).selectOption({label:'Alex Morgan'});
+ await page.locator('.interview-form select').nth(1).selectOption({label:'Backend Engineer'});
  await page.getByRole('button',{name:'Generate interview questions'}).click();await page.locator('.question').first().waitFor();await shot('interview-studio');
  await page.getByRole('button',{name:'Overview',exact:true}).click();await page.getByText('Recent candidates',{exact:true}).waitFor();await shot('overview');
 } finally {await browser.close();}
