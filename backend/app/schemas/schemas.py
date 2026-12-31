@@ -8,14 +8,14 @@ class RegisterIn(BaseModel):
 
 class LoginIn(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
 
 class JobIn(BaseModel):
     title: str = Field(min_length=2, max_length=180)
-    department: str = ""
-    location: str = ""
-    description: str = Field(min_length=20)
-    required_skills: List[str] = []
+    department: str = Field(default="", max_length=120)
+    location: str = Field(default="", max_length=120)
+    description: str = Field(min_length=20, max_length=20000)
+    required_skills: List[str] = Field(default_factory=list, max_length=100)
 
 class CandidateOut(BaseModel):
     id: int

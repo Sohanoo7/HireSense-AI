@@ -13,6 +13,7 @@ class User(Base):
 
 class Candidate(Base):
     __tablename__ = "candidates"
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(160), nullable=False)
     email = Column(String(255), default="")
@@ -29,6 +30,7 @@ class Candidate(Base):
 
 class Job(Base):
     __tablename__ = "jobs"
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(180), nullable=False)
     department = Column(String(120), default="")

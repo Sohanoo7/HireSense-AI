@@ -47,3 +47,34 @@ def test_resume_upload_and_matching_pipeline():
 def test_protected_endpoint_rejects_anonymous_request():
     response=client.get("/api/candidates")
     assert response.status_code==401
+
+def test_recruiter_workspace_isolation():
+    def signup(email):
+        response = client.post("/api/auth/register", json={"name":"Isolation QA","email":email,"password":"TestPassword123"})
+        assert response.status_code == 200, response.text
+        return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+    a = signup("isolated-a@example.com")
+    b = signup("isolated-b@example.com")
+    job = client.post("/api/jobs", headers=a, json={"title":"Software Developer","description":"Develop secure Python software and SQL services.","required_skills":["Python","SQL"]})
+    assert job.status_code == 200, job.text
+    job_id = job.json()["id"]
+    upload = client.post("/api/resumes/upload", headers=a, files={"file":("sample.txt",b"Alex Example\nPython SQL software development and test automation experience.","text/plain")})
+    assert upload.status_code == 200, upload.text
+    candidate_id = upload.json()["candidate"]["id"]
+    assert client.post(f"/api/matching/jobs/{job_id}/run", headers=a).status_code == 200
+    assert client.get("/api/jobs", headers=b).json() == []
+    assert client.get("/api/candidates", headers=b).json() == []
+    assert client.get("/api/dashboard/stats", headers=b).json() == {"total_candidates":0,"active_jobs":0,"matches_run":0,"average_match_score":0.0}
+    for method, url in [
+        ("GET", f"/api/candidates/{candidate_id}"),
+        ("DELETE", f"/api/candidates/{candidate_id}"),
+        ("DELETE", f"/api/jobs/{job_id}"),
+        ("POST", f"/api/matching/jobs/{job_id}/run"),
+        ("GET", f"/api/matching/jobs/{job_id}/results"),
+        ("GET", f"/api/matching/candidates/{candidate_id}/jobs/{job_id}/analysis"),
+        ("POST", f"/api/interviews/generate?candidate_id={candidate_id}&job_id={job_id}"),
+    ]:
+        assert client.request(method, url, headers=b).status_code == 404, url
+    assert client.get(f"/api/candidates/{candidate_id}", headers=a).status_code == 200
+    assert client.get(f"/api/matching/jobs/{job_id}/results", headers=a).status_code == 200

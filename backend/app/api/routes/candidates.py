@@ -12,17 +12,17 @@ def serialize(c):
 
 @router.get("")
 def list_candidates(db: Session = Depends(get_db), user=Depends(current_user)):
-    return [serialize(c) for c in db.query(Candidate).order_by(Candidate.created_at.desc()).all()]
+    return [serialize(c) for c in db.query(Candidate).filter_by(owner_id=user.id).order_by(Candidate.created_at.desc()).all()]
 
 @router.get("/{candidate_id}")
 def get_candidate(candidate_id: int, db: Session = Depends(get_db), user=Depends(current_user)):
-    c=db.get(Candidate,candidate_id)
+    c=db.query(Candidate).filter_by(id=candidate_id, owner_id=user.id).first()
     if not c: raise HTTPException(404,"Candidate not found")
     return {**serialize(c),"resume_text":c.resume_text}
 
 @router.delete("/{candidate_id}")
 def delete_candidate(candidate_id: int, db: Session = Depends(get_db), user=Depends(current_user)):
-    c=db.get(Candidate,candidate_id)
+    c=db.query(Candidate).filter_by(id=candidate_id, owner_id=user.id).first()
     if not c: raise HTTPException(404,"Candidate not found")
     db.delete(c); db.commit()
     return {"message":"Candidate deleted"}

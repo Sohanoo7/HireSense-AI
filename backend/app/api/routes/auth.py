@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from app.db.database import get_db
 from app.models.models import User
 from app.schemas.schemas import RegisterIn, LoginIn
@@ -13,7 +14,13 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == data.email.lower()).first():
         raise HTTPException(409, "Email already registered")
     user = User(name=data.name, email=data.email.lower(), password_hash=hash_password(data.password))
-    db.add(user); db.commit(); db.refresh(user)
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Email already registered")
+    db.refresh(user)
     return {"access_token": create_access_token(user.email), "token_type":"bearer", "user":{"id":user.id,"name":user.name,"email":user.email}}
 
 @router.post("/login")
