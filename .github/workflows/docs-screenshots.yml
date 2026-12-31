@@ -1,0 +1,75 @@
+name: Documentation screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/scripts/capture-screenshots.mjs'
+      - '.github/workflows/docs-screenshots.yml'
+permissions:
+  contents: read
+concurrency:
+  group: docs-screenshots
+  cancel-in-progress: false
+jobs:
+  capture:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:////tmp/hiresense-docs.db
+      APP_ENV: development
+      SECRET_KEY: docs-fixtures-not-a-production-secret
+      CORS_ORIGINS: http://127.0.0.1:5173
+      VITE_API_BASE_URL: http://127.0.0.1:8000/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare isolated API
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          alembic upgrade head
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+      - name: Prepare UI and browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/ui.log" 2>&1 &
+      - name: Capture real application screens using fictional data
+        run: |
+          for url in http://127.0.0.1:8000/health http://127.0.0.1:5173; do
+            for i in {1..45}; do
+              if curl --fail --silent "$url" >/dev/null; then break; fi
+              sleep 2
+            done
+            curl --fail --silent "$url" >/dev/null
+          done
+          node frontend/scripts/capture-screenshots.mjs
+      - name: Publish documentation assets only
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/*.png
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "docs: refresh synthetic application screenshots"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Diagnose capture failures
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/api.log" || true
+          cat "$RUNNER_TEMP/ui.log" || true
