@@ -1,65 +1,119 @@
-# HireSense AI — Recruitment & Resume Intelligence Platform
+# HireSense AI
 
-HireSense AI is a full-stack recruitment workflow application. It parses PDF/DOCX/TXT resumes, stores candidate profiles, manages job descriptions, calculates explainable candidate-role matching signals, and generates structured interview questions. Gemini-powered analysis is enabled when a Gemini API key is configured; core parsing and matching work without it.
+Recruiter workspaces · Explainable candidate matching · Resume intelligence
 
-## Features
-- Recruiter registration, login and JWT-protected APIs
-- PDF, DOCX and TXT resume upload and text extraction
-- Candidate profile and skill extraction
-- Job description and required-skill management
-- Explainable matching using TF-IDF text similarity and required-skill coverage
-- Optional Gemini resume analysis and interview question generation
-- Dashboard metrics, candidate search and interview guide export
-- PostgreSQL support; SQLite is the zero-configuration local default
+HireSense AI brings job descriptions, resume parsing, candidate profiles, matching and interview preparation together in a React dashboard backed by a FastAPI service.
+
+**[Hosted portfolio demo](https://hiresense-ai-one.vercel.app/)** · [API health](https://hiresense-ai-api-hix9.onrender.com/health) · [API documentation](https://hiresense-ai-api-hix9.onrender.com/docs) · [Deployment notes](docs/DEPLOYMENT.md)
+
+> **Portfolio demo only:** use synthetic recruiter accounts and fictional resumes. The free Render API may sleep and the SQLite database is disposable; data can disappear after a restart or redeployment. Use a separate managed PostgreSQL database for durable private use. Do not upload real candidate data.
+
+## Recruiter walkthrough
+
+1. Register a unique test account and sign in.
+2. Create a fictional job description and provide relevant required skills.
+3. Upload a synthetic, text-based PDF, DOCX or TXT resume. Inspect the extracted candidate profile.
+4. Choose the job and run the matching engine. Compare the matched/missing skills and score explanation.
+5. Generate an interview guide. The deterministic fallback works without a Gemini key.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  R[Recruiter] --> F[React + Vite dashboard]
+  F -->|HTTPS / JSON / bearer token| A[FastAPI API]
+  A --> G[Authentication and ownership checks]
+  G --> DB[(SQLAlchemy / SQLite or PostgreSQL)]
+  G --> P[Resume parser]
+  G --> M[TF-IDF and skill matching]
+  G -. Optional analysis .-> AI[Gemini API]
+```
+
+Matching blends TF-IDF cosine similarity (55%) and required-skill coverage (45%). Scores are decision-support signals, not automated hiring decisions. Review source evidence and use consistent, relevant criteria with human review.
+
+## Capabilities
+
+| Workspace | Function |
+|---|---|
+| Overview | Candidate, job and match metrics scoped to the signed-in recruiter |
+| Candidates | Resume upload and text extraction, search, details and deletion |
+| Jobs | Create, list and delete job descriptions |
+| AI matching | Explainable candidate-role score, matched and missing skills |
+| Interview guide | Questions grounded in the role and resume, with optional Gemini analysis |
 
 ## Stack
-React, Vite, FastAPI, SQLAlchemy, PostgreSQL/SQLite, PyMuPDF, python-docx, scikit-learn, Google Gemini API.
 
-## Run locally (Windows PowerShell)
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, Axios, Lucide |
+| API | Python 3.12, FastAPI, Pydantic, SQLAlchemy |
+| Persistence | SQLite (local/demo), PostgreSQL (managed), Alembic migrations |
+| Resume parsing | PyMuPDF, python-docx |
+| Matching | scikit-learn, TF-IDF, cosine similarity |
+| AI | Optional Google Gemini |
+| Verification | Pytest, ESLint, Vite production build |
 
-### Backend
+## Getting started
+
+Prerequisites: Python 3.12, Node.js 22+, npm.
+
 ```powershell
 cd backend
-python -m venv venv
-.\venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Edit .env and add GEMINI_API_KEY and a unique SECRET_KEY
+# Set a unique SECRET_KEY; GEMINI_API_KEY is optional.
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
-API: http://127.0.0.1:8000 | Swagger: http://127.0.0.1:8000/docs
 
-### Frontend
+In a separate shell:
+
 ```powershell
 cd frontend
-npm install
+npm ci
 Copy-Item .env.example .env
 npm run dev
 ```
-Frontend: http://localhost:5173
 
-Create an account from the sign-in page. Then create a job, upload resumes, run matching, and generate interview questions.
+API: http://127.0.0.1:8000 · Dashboard: http://localhost:5173
 
-## Database
-SQLite is used by default (`backend/hiresense.db`). For PostgreSQL set:
-`DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE`
-The application creates tables at startup. For production, use managed PostgreSQL and persistent file storage.
+## Database and authorization
 
-## Tests
-```powershell
-cd backend
-pytest -q
+Recruiter-owned candidates and jobs carry an owner ID. All read, update/delete, matching, interview, and statistics routes enforce recruiter ownership server-side. Revision 0002 adds ownership to existing databases; old unassigned records are deliberately inaccessible until a trusted administrator assigns them after reviewing provenance. Back up existing databases before upgrading. Never arbitrarily assign legacy resumes to a recruiter.
+
+For private managed PostgreSQL, configure `DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE` via the hosting dashboard. Run `alembic upgrade head` before starting production. Original resume files are not retained by the upload endpoint; extracted text and fields remain in the recruiter's workspace until deletion or disposable database reset.
+
+## API overview
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/health` | Readiness |
+| POST | `/api/auth/register`, `/api/auth/login` | Public |
+| GET | `/api/auth/me`, `/api/dashboard/stats` | Authenticated |
+| POST | `/api/resumes/upload` | Authenticated |
+| GET / DELETE | `/api/candidates/{id}` | Owner only |
+| GET / POST | `/api/jobs` | Own workspace |
+| DELETE | `/api/jobs/{id}` | Owner only |
+| POST | `/api/matching/jobs/{id}/run` | Own job and candidates |
+| GET | `/api/matching/jobs/{id}/results` | Owner only |
+| GET | `/api/matching/candidates/{id}/jobs/{id}/analysis` | Owner only |
+| POST | `/api/interviews/generate` | Own candidate and job |
+
+## Verification
+
+```sh
+cd backend && pytest -q
+cd ../frontend && npm ci && npm run lint && npm run build
 ```
 
+On 31 December 2026, the isolated test environment recorded 10 passed backend tests, including a two-recruiter access-isolation regression. A fresh SQLite migration and Vite production bundle passed. The lint command completed with one non-blocking warning. Gemini inference, durable PostgreSQL, and full production browser workflows require further verification; see [verification notes](VERIFICATION.md). No production security certification is claimed.
+
 ## Deployment
-- Backend: deploy `backend` as a Python web service; build command `pip install -r requirements.txt`; start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-- Set `DATABASE_URL`, `SECRET_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CORS_ORIGINS`, `UPLOAD_DIR` in the hosting provider environment.
-- Frontend: deploy `frontend` as a Vite static site; build `npm run build`; output `dist`; set `VITE_API_BASE_URL` to the deployed backend URL plus `/api`.
-- Configure the backend `CORS_ORIGINS` with the exact deployed frontend origin.
-- Important: local disk uploads on ephemeral hosting may not persist across redeploys. Use object storage (S3-compatible) for production resumes.
 
-## Responsible AI
-Matching scores are decision-support signals, not hiring decisions. Review source resumes and evidence. Use consistent, job-related criteria, do not score protected traits, and provide human review. Gemini output is advisory and may be inaccurate.
+Vercel serves the Vite frontend; Render hosts the FastAPI API. Set `VITE_API_BASE_URL` to the API's HTTPS URL plus `/api`, and `CORS_ORIGINS` to the exact frontend origin. Configure a strong unique `SECRET_KEY`, `APP_ENV=production`, `DEBUG=false`, and optional `GEMINI_API_KEY` securely.
 
-## Security notes
-Use HTTPS in production, a strong unique secret, managed secrets, database backups, upload malware scanning, rate limiting, retention controls and object storage. Do not commit `.env`, resume files, database files or API keys.
+For durable private deployment, configure a managed database and backups, disable the disposable demo warning with `VITE_DEMO_MODE=false` only after configuring appropriate retention and privacy controls, add rate limiting, malware scanning, dependency monitoring, and audit controls. Never commit secrets or actual candidate records.
+
+Built by [Sohan Chakraborty](https://github.com/Sohanoo7).
