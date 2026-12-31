@@ -28,3 +28,7 @@ The free hosted instance uses disposable SQLite; use only synthetic data. The te
 - Live browser signup succeeded. An average-score rendering defect (the percent string was parsed as a number) was fixed in a follow-up commit. Final browser regression remains open.
 
 Use only fictional data. Real Gemini inference and managed PostgreSQL are not yet verified.
+
+## Continuous integration
+
+[GitHub Actions quality run](https://github.com/Sohanoo7/HireSense-AI/actions/runs/52949491866) succeeded on the final code revision: fresh SQLite migration, 10 backend tests, frontend lint/build, and npm audit with zero vulnerabilities. The percentage/error-message fix was included in this checked revision.
