@@ -55,3 +55,28 @@ test('a keyboard user can enter the sample workspace from sign-in', async ({ pag
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: /Alex/ })).toBeVisible()
 })
+
+test('an empty signed-in workspace offers the sample and preserves the real session', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hs_token', 'isolated-browser-fixture'))
+  const paths = []
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    paths.push(path)
+    const payload = path.endsWith('/auth/me')
+      ? { id: 51, name: 'Recruiter Fixture', email: 'example@example.test' }
+      : path.endsWith('/dashboard/stats')
+        ? { total_candidates: 0, active_jobs: 0, matches_run: 0, average_match_score: 0 }
+        : []
+    await route.fulfill({ json: payload })
+  })
+
+  await page.goto('/')
+  await expect(page.getByText('No candidates yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good to see you, Recruiter/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Open sample workspace', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Good to see you, Alex/ })).toBeVisible()
+  expect(paths.filter(path => path.endsWith('/auth/me'))).toHaveLength(1)
+  await page.getByRole('button', { name: 'Exit demo' }).click()
+  await expect(page.getByRole('heading', { name: /Good to see you, Recruiter/ })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('hs_token'))).toBe('isolated-browser-fixture')
+})
