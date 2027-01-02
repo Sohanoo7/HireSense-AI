@@ -10,7 +10,7 @@
 
 [Hosted portfolio demo](https://hiresense-ai-one.vercel.app/) · [OpenAPI documentation](https://hiresense-ai-api-hix9.onrender.com/docs) · [API health](https://hiresense-ai-api-hix9.onrender.com/health) · [Deployment guide](docs/DEPLOYMENT.md)
 
-> **Demo only.** Use synthetic accounts and fictional resumes. The free Render API can sleep; its SQLite database is disposable and data may reset. Do not upload real candidate records or personal information. This application is a decision-support tool, not an automated hiring system.
+> Choose **Continue as demo recruiter** to explore fictional candidates, jobs, matching, and interviews. The sample workspace runs in your browser. Signed-in hosted workspaces use disposable data and accept synthetic records only.
 
 ![HireSense AI recruiter dashboard showing fictional candidates, open roles, three saved match results and average score](docs/screenshots/overview.png)
 
@@ -32,11 +32,11 @@ The project separates the React interface from a FastAPI backend and includes a 
 
 ## Product walkthrough
 
-1. [Open HireSense AI](https://hiresense-ai-one.vercel.app/) and create an account using a unique fictional email and password. The backend may need a short cold-start wait.
-2. Create a fictional job with department, location, description and required skills (e.g. Python, SQL, FastAPI).
-3. Upload a synthetic text-based PDF, DOCX or TXT (maximum 10 MB), and inspect the extracted candidate record.
-4. Open **AI Matching**, select a role, and run the comparison. Read the skill evidence and explanation rather than treating the numeric score as a hiring decision.
-5. Use **Interview Studio** to select a candidate and role, generate a guide, and copy the questions.
+1. [Open HireSense AI](https://hiresense-ai-one.vercel.app/) and choose **Continue as demo recruiter**. No credentials or uploads are required.
+2. Open **Candidates** and select a sample profile to read its resume summary and skills.
+3. Open **Jobs** to compare the preloaded role requirements.
+4. Run **AI Matching** to see how many required skills each fictional candidate matches.
+5. Use **Interview Studio** to generate sample questions with evaluation cues. To test uploading a synthetic resume, create a separate signed-in workspace.
 
 ### Application gallery
 

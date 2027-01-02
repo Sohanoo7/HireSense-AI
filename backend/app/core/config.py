@@ -18,5 +18,5 @@ settings = Settings()
 if settings.app_env.lower() == "production":
     if settings.secret_key == "change-me-in-production" or len(settings.secret_key) < 32:
         raise RuntimeError("A strong SECRET_KEY is required in production.")
-    if "*" in settings.cors_origins.split(","):
+    if not settings.cors_origins.strip() or "*" in {origin.strip() for origin in settings.cors_origins.split(",")}:
         raise RuntimeError("Wildcard origins are not allowed in production.")

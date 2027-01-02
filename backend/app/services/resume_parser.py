@@ -1,6 +1,6 @@
 import io, re
 from pathlib import Path
-import fitz
+import pymupdf
 from docx import Document
 
 SKILL_BANK = ["python","java","javascript","typescript","react","node.js","fastapi","django","sql","postgresql","mysql","mongodb","excel","power bi","tableau","pandas","numpy","machine learning","deep learning","generative ai","llm","langchain","aws","azure","docker","git","html","css","c++","communication","data analysis","nlp","scikit-learn"]
@@ -8,8 +8,8 @@ SKILL_BANK = ["python","java","javascript","typescript","react","node.js","fasta
 def extract_text(filename: str, content: bytes) -> str:
     suffix = Path(filename).suffix.lower()
     if suffix == ".pdf":
-        doc = fitz.open(stream=content, filetype="pdf")
-        return "\n".join(page.get_text() for page in doc).strip()
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            return "\n".join(page.get_text() for page in document).strip()
     if suffix == ".docx":
         doc = Document(io.BytesIO(content))
         return "\n".join(p.text for p in doc.paragraphs).strip()

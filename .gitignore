@@ -30,3 +30,7 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+frontend/.cache/
+playwright-report/
+test-results/

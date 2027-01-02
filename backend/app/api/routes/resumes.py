@@ -7,13 +7,13 @@ from app.db.database import get_db
 from app.models.models import Candidate
 from app.core.config import settings
 from app.services.resume_parser import extract_text, parse_resume
-from app.api.deps import current_user
+from app.core.rate_limit import limited_user
 
 router = APIRouter(prefix="/resumes", tags=["Resume intelligence"])
 ALLOWED={".pdf",".docx",".txt"}
 
 @router.post("/upload")
-async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db), user=Depends(current_user)):
+async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db), user=Depends(limited_user("resume-upload", 10))):
     suffix=Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED: raise HTTPException(415,"Only PDF, DOCX and TXT files are supported")
     content=await file.read(settings.max_upload_size_mb*1024*1024 + 1)

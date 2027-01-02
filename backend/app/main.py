@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.database import Base, engine
+from fastapi.exceptions import RequestValidationError
+from app.core.requests import invalid_request, record_request
 from sqlalchemy import text
 from fastapi import HTTPException
 from app.models import models
@@ -10,6 +12,8 @@ from app.api.routes import auth, jobs, candidates, resumes, matching, interviews
 if settings.app_env.lower() != "production":
     Base.metadata.create_all(bind=engine)
 app=FastAPI(title=settings.app_name,description="AI-powered recruitment and resume intelligence platform",version="1.0.0")
+app.middleware("http")(record_request)
+app.add_exception_handler(RequestValidationError, invalid_request)
 origins=[x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(CORSMiddleware,allow_origins=origins,allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 app.include_router(auth.router,prefix="/api")
@@ -28,7 +32,7 @@ def home():
 def health_check():
     try:
         with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
+            conn.execute(text("SELECT 1 FROM request_budgets LIMIT 1"))
     except Exception:
         raise HTTPException(503, "Database unavailable")
     return {"status":"healthy"}

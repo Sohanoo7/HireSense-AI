@@ -29,7 +29,28 @@ jobs:
         env:
           DATABASE_URL: sqlite:////tmp/hiresense-ci.db
         run: alembic upgrade head
+      - name: Check migration rollback and reapply
+        env:
+          DATABASE_URL: sqlite:////tmp/hiresense-ci.db
+        run: |
+          alembic downgrade 0002_workspace_ownership
+          alembic upgrade head
+      - name: Verify SQLite backup and restore
+        run: |
+          python - <<'PY'
+          import sqlite3
+          with sqlite3.connect("/tmp/hiresense-ci.db") as db:
+              with sqlite3.connect("/tmp/saved-hiresense.db") as backup:
+                  db.backup(backup)
+          with sqlite3.connect("/tmp/saved-hiresense.db") as backup:
+              with sqlite3.connect("/tmp/restored-hiresense.db") as restored:
+                  backup.backup(restored)
+                  assert restored.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                  assert restored.execute("SELECT version_num FROM alembic_version").fetchone() == ("0003_request_budgets",)
+          PY
       - run: pytest -q
+      - run: pip install pip-audit
+      - run: pip-audit --local --progress-spinner off
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -49,3 +70,5 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm audit --audit-level=moderate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

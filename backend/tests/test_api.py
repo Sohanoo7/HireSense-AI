@@ -43,6 +43,10 @@ def test_resume_upload_and_matching_pipeline():
     matched=client.post(f"/api/matching/jobs/{job_id}/run",headers=headers)
     assert matched.status_code==200, matched.text
     assert any(x["candidate_id"]==candidate_id for x in matched.json()["results"])
+    repeated = client.post(f"/api/matching/jobs/{job_id}/run", headers=headers)
+    assert repeated.status_code == 200
+    saved = client.get(f"/api/matching/jobs/{job_id}/results", headers=headers).json()
+    assert sum(row["candidate_id"] == candidate_id for row in saved) == 1
 
 def test_protected_endpoint_rejects_anonymous_request():
     response=client.get("/api/candidates")
@@ -78,3 +82,62 @@ def test_recruiter_workspace_isolation():
         assert client.request(method, url, headers=b).status_code == 404, url
     assert client.get(f"/api/candidates/{candidate_id}", headers=a).status_code == 200
     assert client.get(f"/api/matching/jobs/{job_id}/results", headers=a).status_code == 200
+
+
+def test_validation_omits_untrusted_values_and_returns_request_id():
+    response = client.post("/api/auth/register", json={
+        "name": "   ", "email": "invalid-demo-inbox", "password": "short",
+    })
+    assert response.status_code == 422
+    assert response.headers.get("x-request-id")
+    assert "invalid-demo-inbox" not in response.text
+    assert all("input" not in entry for entry in response.json()["detail"])
+
+
+def test_login_rate_limit_has_retry_after_and_only_uses_the_client_bucket():
+    from fastapi import Request
+    from app.core.rate_limit import consume_budget, limit_login
+
+    def single_login_budget(request: Request):
+        consume_budget("test-login", request.client.host, 1, 300)
+
+    app.dependency_overrides[limit_login] = single_login_budget
+    try:
+        details = {"email": "unknown-workspace@example.com", "password": "TestPassword123"}
+        first = TestClient(app, client=("192.0.2.11", 5000))
+        second = TestClient(app, client=("192.0.2.12", 5000))
+        assert first.post("/api/auth/login", json=details).status_code == 401
+        limited = first.post("/api/auth/login", json=details)
+        assert limited.status_code == 429
+        assert 0 < int(limited.headers["retry-after"]) <= 300
+        assert second.post("/api/auth/login", json=details).status_code == 401
+    finally:
+        app.dependency_overrides.pop(limit_login, None)
+
+
+def test_recruiter_can_parse_generated_pdf_and_docx():
+    from io import BytesIO
+    from docx import Document
+    import pymupdf
+
+    response = client.post("/api/auth/register", json={
+        "name": "Document QA", "email": "format-qa@example.com", "password": "TestPassword123",
+    })
+    headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+    profile = "Taylor Example develops Python and SQL software and tests dashboards."
+
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((40, 50), profile)
+        pdf_bytes = pdf.tobytes()
+    document = Document()
+    document.add_paragraph(profile)
+    docx_bytes = BytesIO()
+    document.save(docx_bytes)
+
+    for filename, content in [("sample.pdf", pdf_bytes), ("sample.docx", docx_bytes.getvalue())]:
+        upload = client.post("/api/resumes/upload", headers=headers, files={"file": (filename, content)})
+        assert upload.status_code == 200, upload.json()
+        assert {"python", "sql"} <= {skill.lower() for skill in upload.json()["candidate"]["skills"]}
+
+    invalid = client.post("/api/resumes/upload", headers=headers, files={"file": ("invalid.pdf", b"plain text")})
+    assert invalid.status_code == 400

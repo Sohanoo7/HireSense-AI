@@ -52,3 +52,9 @@ class MatchResult(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     candidate = relationship("Candidate", back_populates="matches")
     job = relationship("Job", back_populates="matches")
+
+class RequestBudget(Base):
+    __tablename__ = "request_budgets"
+    key = Column(String(64), primary_key=True)
+    reset_at = Column(Integer, nullable=False, index=True)
+    count = Column(Integer, nullable=False)
